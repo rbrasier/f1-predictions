@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import request from 'supertest';
 import app from '../../index';
 import { createTestUser, cleanupTestUsers } from '../helpers/auth.helper';
-import { F1ApiService } from '../../services/f1ApiService';
+import { f1ApiService } from '../../services/f1ApiService';
 import fs from 'fs';
 import path from 'path';
 
@@ -18,14 +18,12 @@ function loadMockData(filename: string) {
 
 describe('Reference Data API Endpoints', () => {
   let authToken: string;
-  let f1ApiService: F1ApiService;
 
   beforeAll(async () => {
     const user = await createTestUser();
     authToken = user.token;
 
-    // Setup mock F1 API service
-    f1ApiService = new F1ApiService();
+    // Mock the shared F1ApiService instance that the controllers use
     vi.mocked(f1ApiService.fetchDrivers).mockResolvedValue(loadMockData('drivers.json'));
     vi.mocked(f1ApiService.fetchConstructors).mockResolvedValue(loadMockData('constructors.json'));
   });

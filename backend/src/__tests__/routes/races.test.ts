@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import request from 'supertest';
 import app from '../../index';
 import { createTestUser, cleanupTestUsers } from '../helpers/auth.helper';
-import { F1ApiService } from '../../services/f1ApiService';
+import { f1ApiService } from '../../services/f1ApiService';
 import fs from 'fs';
 import path from 'path';
 
@@ -18,14 +18,12 @@ function loadMockData(filename: string) {
 
 describe('Race API Endpoints', () => {
   let authToken: string;
-  let f1ApiService: F1ApiService;
 
   beforeAll(async () => {
     const user = await createTestUser();
     authToken = user.token;
 
-    // Setup mock F1 API service
-    f1ApiService = new F1ApiService();
+    // Mock the shared F1ApiService instance that the controllers use
     vi.mocked(f1ApiService.fetchSchedule).mockResolvedValue(loadMockData('races.json'));
   });
 
@@ -62,12 +60,18 @@ describe('Race API Endpoints', () => {
 
   describe('GET /api/races/next', () => {
     it('should return the next upcoming race when authenticated', async () => {
+      // The mocked schedule is the 2025 season, so pretend it's early 2025
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2025-03-01T00:00:00Z'));
+
       const response = await request(app)
         .get('/api/races/next')
         .set('Authorization', `Bearer ${authToken}`);
 
+      vi.useRealTimers();
+
       expect(response.status).toBe(200);
-      expect(response.body).toBeDefined();
+      expect(response.body.round).toBe('1');
     });
 
     it('should return 401 when not authenticated', async () => {
@@ -107,27 +111,34 @@ describe('Race API Endpoints', () => {
   describe('GET /api/races/:raceId', () => {
     it('should return specific race details when authenticated', async () => {
       const response = await request(app)
-        .get('/api/races/1')
+        .get('/api/races/2025-1')
         .set('Authorization', `Bearer ${authToken}`);
 
       expect(response.status).toBe(200);
-      expect(response.body).toBeDefined();
+      expect(response.body.round).toBe('1');
     });
 
     it('should return 401 when not authenticated', async () => {
       const response = await request(app)
-        .get('/api/races/1');
+        .get('/api/races/2025-1');
 
       expect(response.status).toBe(401);
     });
 
     it('should return 404 for non-existent race', async () => {
       const response = await request(app)
-        .get('/api/races/99999')
+        .get('/api/races/2025-99')
         .set('Authorization', `Bearer ${authToken}`);
 
-      // Expect 404 or similar error (depends on controller implementation)
-      expect([404, 500]).toContain(response.status);
+      expect(response.status).toBe(404);
+    });
+
+    it('should return 400 for a badly formed race ID', async () => {
+      const response = await request(app)
+        .get('/api/races/1')
+        .set('Authorization', `Bearer ${authToken}`);
+
+      expect(response.status).toBe(400);
     });
   });
 });

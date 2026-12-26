@@ -18,9 +18,12 @@ function loadMockData(filename: string) {
 describe('F1ApiService', () => {
   let service: F1ApiService;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     service = new F1ApiService();
     vi.clearAllMocks();
+    // Earlier tests fill the DB-backed cache, so start each test with it empty
+    // so every fetch goes to the (mocked) API.
+    await service.clearCache();
   });
 
   describe('fetchSchedule', () => {
