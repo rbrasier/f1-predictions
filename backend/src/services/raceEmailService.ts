@@ -239,6 +239,17 @@ export class RaceEmailService {
   }
 
   /**
+   * Get the stored results for a race. race_results is keyed by season_year
+   * and round_number (there is no race_id column or races/seasons table).
+   */
+  async getRaceResults(raceYear: number, raceRound: number): Promise<any | null> {
+    return db.prepare(`
+      SELECT * FROM race_results
+      WHERE season_year = $1 AND round_number = $2
+    `).get(raceYear, raceRound);
+  }
+
+  /**
    * Send post-race email to a single user
    */
   async sendPostRaceEmail(userId: number, raceYear: number, raceRound: number): Promise<boolean> {
@@ -284,12 +295,7 @@ export class RaceEmailService {
       `).get(userId, raceYear, raceRound);
 
       // Get race results to check correctness
-      const raceResults = await db.prepare(`
-        SELECT * FROM race_results
-        WHERE race_id = (
-          SELECT id FROM races WHERE season_id = (SELECT id FROM seasons WHERE year = $1) AND round_number = $2
-        )
-      `).get(raceYear, raceRound);
+      const raceResults = await this.getRaceResults(raceYear, raceRound);
 
       // Get driver names
       const driversData = await f1ApiService.fetchDrivers(raceYear);
@@ -411,12 +417,7 @@ export class RaceEmailService {
   async sendPostRaceEmailsToAll(raceYear: number, raceRound: number): Promise<{ sent: number; failed: number }> {
     try {
       // CRITICAL: Verify race results exist before sending emails
-      const raceResults = await db.prepare(`
-        SELECT id FROM race_results
-        WHERE race_id = (
-          SELECT id FROM races WHERE season_id = (SELECT id FROM seasons WHERE year = $1) AND round_number = $2
-        )
-      `).get(raceYear, raceRound);
+      const raceResults = await this.getRaceResults(raceYear, raceRound);
 
       if (!raceResults) {
         logger.log(`⚠️ Race results not yet available for ${raceYear} Round ${raceRound}, skipping post-race emails`);

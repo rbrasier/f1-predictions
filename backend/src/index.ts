@@ -156,6 +156,10 @@ async function start() {
   }
 }
 
-start();
+// Tests import the app directly and set up the database themselves, so
+// don't start the server (or the scheduler) when running under Vitest.
+if (!process.env.VITEST) {
+  start();
+}
 
 export default app;

@@ -39,8 +39,8 @@ router.post('/races/:year/:round/results', raceResultValidation, enterRaceResult
 router.get('/races/:year/:round/results', getRaceResults);
 
 // Season results
-router.post('/seasons/:seasonId/results', seasonResultValidation, enterSeasonResults);
-router.get('/seasons/:seasonId/results', getSeasonResults);
+router.post('/seasons/:year/results', seasonResultValidation, enterSeasonResults);
+router.get('/seasons/:year/results', getSeasonResults);
 
 // Scoring
 router.post('/recalculate-scores', recalculateAllScores);

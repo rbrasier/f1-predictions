@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import request from 'supertest';
 import app from '../../index';
 import { createTestUser, createTestAdmin, cleanupTestUsers } from '../helpers/auth.helper';
-import { F1ApiService } from '../../services/f1ApiService';
+import { f1ApiService } from '../../services/f1ApiService';
 import fs from 'fs';
 import path from 'path';
 
@@ -19,7 +19,6 @@ function loadMockData(filename: string) {
 describe('Admin API Endpoints', () => {
   let adminToken: string;
   let userToken: string;
-  let f1ApiService: F1ApiService;
 
   beforeAll(async () => {
     const admin = await createTestAdmin();
@@ -28,8 +27,7 @@ describe('Admin API Endpoints', () => {
     const user = await createTestUser('regularuser', 'user@example.com', false);
     userToken = user.token;
 
-    // Setup mock F1 API service
-    f1ApiService = new F1ApiService();
+    // Mock the shared F1ApiService instance that the controllers use
     vi.mocked(f1ApiService.fetchSchedule).mockResolvedValue(loadMockData('races.json'));
     vi.mocked(f1ApiService.fetchDrivers).mockResolvedValue(loadMockData('drivers.json'));
     vi.mocked(f1ApiService.fetchConstructors).mockResolvedValue(loadMockData('constructors.json'));
@@ -38,6 +36,21 @@ describe('Admin API Endpoints', () => {
     vi.mocked(f1ApiService.fetchSprintResults).mockResolvedValue(loadMockData('sprint.json'));
     vi.mocked(f1ApiService.fetchDriverStandings).mockResolvedValue(loadMockData('driversstandings.json'));
     vi.mocked(f1ApiService.fetchConstructorStandings).mockResolvedValue(loadMockData('contstructorsstandings.json'));
+
+    // The import endpoints read from the F1 data cache, so serve the fixtures from it
+    const cachedFixtures: Record<string, string> = {
+      schedule: 'races.json',
+      drivers: 'drivers.json',
+      constructors: 'constructors.json',
+      results: 'results.json',
+      qualifying: 'qualifying.json',
+      sprint: 'sprint.json',
+      driverStandings: 'driversstandings.json',
+      constructorStandings: 'contstructorsstandings.json',
+    };
+    vi.mocked(f1ApiService.getCachedData).mockImplementation(async (resourceType: string) =>
+      cachedFixtures[resourceType] ? loadMockData(cachedFixtures[resourceType]) : null
+    );
   });
 
   afterAll(() => {
@@ -257,7 +270,7 @@ describe('Admin API Endpoints', () => {
   });
 
   describe('Season Results Endpoints', () => {
-    describe('POST /api/admin/seasons/:seasonId/results', () => {
+    describe('POST /api/admin/seasons/:year/results', () => {
       it('should accept valid season results when admin authenticated', async () => {
         const validResults = {
           driver_championship_positions: [1, 2, 3],
@@ -265,7 +278,7 @@ describe('Admin API Endpoints', () => {
         };
 
         const response = await request(app)
-          .post('/api/admin/seasons/1/results')
+          .post('/api/admin/seasons/2025/results')
           .set('Authorization', `Bearer ${adminToken}`)
           .send(validResults);
 
@@ -274,17 +287,17 @@ describe('Admin API Endpoints', () => {
 
       it('should return 401 when not authenticated', async () => {
         const response = await request(app)
-          .post('/api/admin/seasons/1/results')
+          .post('/api/admin/seasons/2025/results')
           .send({});
 
         expect(response.status).toBe(401);
       });
     });
 
-    describe('GET /api/admin/seasons/:seasonId/results', () => {
+    describe('GET /api/admin/seasons/:year/results', () => {
       it('should return season results when admin authenticated', async () => {
         const response = await request(app)
-          .get('/api/admin/seasons/1/results')
+          .get('/api/admin/seasons/2025/results')
           .set('Authorization', `Bearer ${adminToken}`);
 
         expect([200, 404, 500]).toContain(response.status);
@@ -292,7 +305,7 @@ describe('Admin API Endpoints', () => {
 
       it('should return 401 when not authenticated', async () => {
         const response = await request(app)
-          .get('/api/admin/seasons/1/results');
+          .get('/api/admin/seasons/2025/results');
 
         expect(response.status).toBe(401);
       });

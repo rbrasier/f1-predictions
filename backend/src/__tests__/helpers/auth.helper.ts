@@ -21,19 +21,20 @@ export async function createTestUser(
   const password = await bcrypt.hash('password123', 10);
 
   // Clean up existing test user
-  await db.prepare('DELETE FROM users WHERE email = $1').run(email);
+  await db.prepare('DELETE FROM users WHERE email = $1 OR username = $2').run(email, username);
 
   // Create user
   const result = await db.query(
-    'INSERT INTO users (username, email, password_hash, is_admin) VALUES ($1, $2, $3, $4) RETURNING id',
-    [username, email, password, isAdmin]
+    'INSERT INTO users (username, display_name, email, password_hash, is_admin) VALUES ($1, $2, $3, $4, $5) RETURNING id',
+    [username, username, email, password, isAdmin]
   );
 
   const userId = result.rows[0].id;
 
   // Generate token
+  // Same payload shape the app signs at login (see authController)
   const token = jwt.sign(
-    { userId, email, isAdmin },
+    { id: userId, username, is_admin: isAdmin },
     process.env.JWT_SECRET || 'test-secret',
     { expiresIn: '1h' }
   );
@@ -51,7 +52,7 @@ export async function createTestUser(
  * Create an admin test user
  */
 export async function createTestAdmin(): Promise<TestUser> {
-  return createTestUser('admin', 'admin@example.com', true);
+  return createTestUser('testadmin', 'admin@example.com', true);
 }
 
 /**
